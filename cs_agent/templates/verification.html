@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}闭环验证报告{% endblock %}
+{% block content %}
+
+<div class="flex-between mb-2">
+  <h1 style="font-size:22px;">📋 闭环验证报告</h1>
+  <button class="btn btn-blue" onclick="runVerification()">📋 生成新报告</button>
+</div>
+
+{% if reports %}
+{% for r in reports %}
+<div class="card">
+  <div class="flex-between">
+    <h2>📅 {{ r.period_start | format_dt }} ~ {{ r.period_end | format_dt }}</h2>
+    <span class="text-sm">生成于 {{ r.created_at | format_dt }}</span>
+  </div>
+
+  <div class="stats-grid mt-2">
+    <div class="stat-card">
+      <div class="value" style="color:var(--accent);">{{ r.total_conversations }}</div>
+      <div class="label">周度会话数</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:{{ 'var(--green)' if r.satisfaction_change > 0 else 'var(--red)' }};">{{ '+' if r.satisfaction_change > 0 }}{{ r.satisfaction_change }}%</div>
+      <div class="label">满意度变化</div>
+    </div>
+  </div>
+
+  <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));">
+    <div class="stat-card">
+      <div class="label">平均质检分</div>
+      <div>{{ r.avg_score_before }} → <b style="color:var(--green);">{{ r.avg_score_after }}</b></div>
+    </div>
+    <div class="stat-card">
+      <div class="label">会话解决率</div>
+      <div>{{ (r.resolution_rate_before * 100) | round(1) }}% → <b style="color:var(--green);">{{ (r.resolution_rate_after * 100) | round(1) }}%</b></div>
+    </div>
+  </div>
+
+  <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));">
+    <div class="stat-card">
+      <div class="value" style="color:var(--orange);">{{ r.gaps_found }}</div>
+      <div class="label">发现缺口</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--green);">{{ r.gaps_resolved }}</div>
+      <div class="label">已解决</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--purple);">{{ r.knowledge_entries_added }}</div>
+      <div class="label">新增条目</div>
+    </div>
+  </div>
+
+  <div class="mt-2" style="background:rgba(0,0,0,0.15);padding:16px;border-radius:8px;">
+    <h3>📝 验证总结</h3>
+    <pre>{{ r.summary }}</pre>
+  </div>
+</div>
+{% endfor %}
+{% else %}
+<div class="card empty">
+  <p>暂无验证报告。请点击上方按钮生成，或等待系统每周自动生成。</p>
+</div>
+{% endif %}
+
+<script>
+async function runVerification() {
+  await fetch('/api/run-verification', {method:'POST'});
+  location.reload();
+}
+</script>
+{% endblock %}

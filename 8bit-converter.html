@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8-Bit 音乐转换器</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --primary: #0f3460;
+    --accent: #00ff88;
+    --text: #e0e0e0;
+    --text2: #999;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Courier New', monospace;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container {
+    max-width: 780px;
+    width: 100%;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 28px;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(0,255,136,0.3);
+    margin-bottom: 6px;
+    letter-spacing: 2px;
+  }
+  .subtitle {
+    text-align: center;
+    color: var(--text2);
+    font-size: 12px;
+    margin-bottom: 24px;
+  }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 2px dashed var(--primary);
+    border-radius: 12px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,255,136,0.05);
+  }
+  .drop-zone .icon { font-size: 40px; margin-bottom: 10px; }
+  .drop-zone .label { font-size: 14px; color: var(--text2); }
+  .drop-zone .file-name { color: var(--accent); font-size: 13px; margin-top: 8px; }
+  .drop-zone input[type="file"] { display: none; }
+
+  /* Controls */
+  .controls {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 24px;
+    margin-bottom: 20px;
+  }
+  .control-group { display: flex; flex-direction: column; gap: 4px; }
+  .control-group label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .control-group label .val {
+    color: var(--accent);
+    font-weight: bold;
+    font-size: 13px;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    background: var(--primary);
+    border-radius: 3px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(0,255,136,0.5);
+  }
+
+  /* Presets */
+  .presets {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .preset-btn {
+    background: var(--surface);
+    color: var(--text2);
+    border: 1px solid var(--primary);
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+  }
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Waveform */
+  .waveform-section {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+  }
+  .waveform-section h3 {
+    font-size: 11px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+  .waveform-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .waveform-row .tag {
+    font-size: 10px;
+    color: var(--text2);
+    width: 50px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .waveform-row canvas {
+    flex: 1;
+    height: 60px;
+    border-radius: 4px;
+    background: rgba(0,0,0,0.3);
+  }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+  .btn {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--primary);
+    padding: 10px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.accent { background: var(--accent); color: #000; border-color: var(--accent); font-weight: bold; }
+  .btn.accent:hover { box-shadow: 0 0 20px rgba(0,255,136,0.3); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+
+  .status {
+    text-align: center;
+    color: var(--text2);
+    font-size: 11px;
+    min-height: 20px;
+  }
+
+  /* Responsive */
+  @media (max-width: 500px) {
+    .controls { grid-template-columns: 1fr; }
+    h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>8-BIT CONVERTER</h1>
+  <p class="subtitle">音乐 8-bit 采样转换工具</p>
+
+  <div class="drop-zone" id="dropZone">
+    <div class="icon">🎵</div>
+    <div class="label">拖拽音频文件到此处，或点击选择</div>
+    <div class="file-name" id="fileName"></div>
+    <input type="file" id="fileInput" accept="audio/*">
+  </div>
+
+  <div class="presets">
+    <span style="color:var(--text2);font-size:11px;line-height:32px;margin-right:4px;">预设:</span>
+    <button class="preset-btn active" data-rate="8000" data-bits="8" data-mix="1">经典 8-bit</button>
+    <button class="preset-btn" data-rate="4000" data-bits="6" data-mix="1">粗糙 Lo-Fi</button>
+    <button class="preset-btn" data-rate="11025" data-bits="10" data-mix="0.7">轻度复古</button>
+    <button class="preset-btn" data-rate="6000" data-bits="4" data-mix="1">极简芯片</button>
+    <button class="preset-btn" data-rate="16000" data-bits="12" data-mix="0.5">半混合</button>
+  </div>
+
+  <div class="controls">
+    <div class="control-group">
+      <label>采样率 <span class="val" id="rateVal">8000 Hz</span></label>
+      <input type="range" id="sampleRate" min="2000" max="44100" value="8000" step="100">
+    </div>
+    <div class="control-group">
+      <label>位深度 <span class="val" id="bitsVal">8 bit</span></label>
+      <input type="range" id="bitDepth" min="2" max="16" value="8" step="1">
+    </div>
+    <div class="control-group">
+      <label>效果混合 <span class="val" id="mixVal">100%</span></label>
+      <input type="range" id="mix" min="0" max="100" value="100" step="1">
+    </div>
+    <div class="control-group">
+      <label>输出音量 <span class="val" id="volVal">80%</span></label>
+      <input type="range" id="volume" min="10" max="150" value="80" step="1">
+    </div>
+  </div>
+
+  <div class="waveform-section">
+    <h3>波形对比</h3>
+    <div class="waveform-row">
+      <span class="tag">原始</span>
+      <canvas id="waveOriginal"></canvas>
+    </div>
+    <div class="waveform-row">
+      <span class="tag">8-bit</span>
+      <canvas id="waveProcessed"></canvas>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn" id="btnPlayOrig" disabled>▶ 播放原始</button>
+    <button class="btn accent" id="btnPlayProc" disabled>▶ 播放 8-bit</button>
+    <button class="btn" id="btnStop" disabled>■ 停止</button>
+    <button class="btn" id="btnDownload" disabled>⬇ 下载 WAV</button>
+  </div>
+
+  <p class="status" id="status"></p>
+</div>
+
+<script>
+// ──────────────────── DOM refs ────────────────────
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const fileName = document.getElementById('fileName');
+
+const slSampleRate = document.getElementById('sampleRate');
+const slBitDepth = document.getElementById('bitDepth');
+const slMix = document.getElementById('mix');
+const slVolume = document.getElementById('volume');
+
+const rateVal = document.getElementById('rateVal');
+const bitsVal = document.getElementById('bitsVal');
+const mixVal = document.getElementById('mixVal');
+const volVal = document.getElementById('volVal');
+
+const canvasOrig = document.getElementById('waveOriginal');
+const canvasProc = document.getElementById('waveProcessed');
+const ctxOrig = canvasOrig.getContext('2d');
+const ctxProc = canvasProc.getContext('2d');
+
+const btnPlayOrig = document.getElementById('btnPlayOrig');
+const btnPlayProc = document.getElementById('btnPlayProc');
+const btnStop = document.getElementById('btnStop');
+const btnDownload = document.getElementById('btnDownload');
+const statusEl = document.getElementById('status');
+
+// ──────────────────── AUDIO STATE ────────────────────
+let audioCtx = null;
+let originalBuffer = null;   // decoded AudioBuffer
+let processedBuffer = null;  // processed AudioBuffer
+let currentSource = null;    // currently playing source node
+
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+// ──────────────────── FILE HANDLING ────────────────────
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => {
+  if (e.target.files.length) loadFile(e.target.files[0]);
+});
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+});
+
+async function loadFile(file) {
+  if (!file.type.startsWith('audio/') && !file.name.match(/\.(mp3|wav|ogg|flac|m4a|aac|webm)$/i)) {
+    setStatus('不支持的格式，请上传 MP3 / WAV / OGG / FLAC 等音频文件');
+    return;
+  }
+  setStatus('加载中...');
+  fileName.textContent = file.name;
+  try {
+    const ctx = getCtx();
+    const arrayBuf = await file.arrayBuffer();
+    originalBuffer = await ctx.decodeAudioData(arrayBuf);
+    setStatus(`已加载: ${file.name} (${formatDuration(originalBuffer.duration)}, ${originalBuffer.sampleRate}Hz, ${originalBuffer.numberOfChannels}ch)`);
+    processAudio();
+    enableButtons(true);
+  } catch (err) {
+    setStatus('解码失败: ' + err.message);
+    console.error(err);
+  }
+}
+
+// ──────────────────── AUDIO PROCESSING ────────────────────
+function processAudio() {
+  if (!originalBuffer) return;
+
+  const origRate = originalBuffer.sampleRate;
+  const targetRate = parseInt(slSampleRate.value);
+  const bits = parseInt(slBitDepth.value);
+  const mix = parseInt(slMix.value) / 100;
+  const vol = parseInt(slVolume.value) / 100;
+
+  const channels = originalBuffer.numberOfChannels;
+  const origLength = originalBuffer.length;
+  const origData = [];
+  for (let ch = 0; ch < channels; ch++) {
+    origData.push(originalBuffer.getChannelData(ch));
+  }
+
+  // Downsample factor
+  const ratio = Math.max(1, Math.round(origRate / targetRate));
+
+  // Process each channel
+  const procChannels = [];
+  for (let ch = 0; ch < channels; ch++) {
+    const src = origData[ch];
+    const dst = new Float32Array(origLength);
+
+    // Max amplitude for quantization
+    const levels = Math.pow(2, bits - 1) - 1; // for signed
+
+    for (let i = 0; i < origLength; i++) {
+      // Downsampling: sample-and-hold
+      const srcIdx = Math.floor(i / ratio) * ratio;
+      let sample = src[Math.min(srcIdx, origLength - 1)];
+
+      // Bit crushing: quantize
+      if (bits < 16) {
+        sample = Math.round(sample * levels) / levels;
+      }
+
+      dst[i] = sample;
+    }
+    procChannels.push(dst);
+  }
+
+  // Mix dry/wet
+  for (let ch = 0; ch < channels; ch++) {
+    const dry = origData[ch];
+    const wet = procChannels[ch];
+    const mixed = new Float32Array(origLength);
+    for (let i = 0; i < origLength; i++) {
+      mixed[i] = (dry[i] * (1 - mix) + wet[i] * mix) * vol;
+      // Soft clip
+      if (mixed[i] > 1) mixed[i] = 1;
+      if (mixed[i] < -1) mixed[i] = -1;
+    }
+    procChannels[ch] = mixed;
+  }
+
+  // Create processed AudioBuffer at original sample rate
+  processedBuffer = getCtx().createBuffer(channels, origLength, origRate);
+  for (let ch = 0; ch < channels; ch++) {
+    processedBuffer.getChannelData(ch).set(procChannels[ch]);
+  }
+
+  // Draw waveforms
+  drawWaveform(origData[0], canvasOrig, ctxOrig, '#4da6ff');
+  drawWaveform(procChannels[0], canvasProc, ctxProc, '#00ff88');
+
+  // Update labels
+  updateLabels();
+}
+
+function drawWaveform(data, canvas, ctxt, color) {
+  const W = canvas.width = canvas.clientWidth || 400;
+  const H = canvas.height = 60;
+  ctxt.clearRect(0, 0, W, H);
+
+  // Center line
+  ctxt.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctxt.beginPath();
+  ctxt.moveTo(0, H / 2);
+  ctxt.lineTo(W, H / 2);
+  ctxt.stroke();
+
+  const step = Math.ceil(data.length / W);
+  ctxt.strokeStyle = color;
+  ctxt.lineWidth = 1;
+  ctxt.beginPath();
+
+  let maxVal = 0;
+  for (let x = 0; x < W; x++) {
+    const start = x * step;
+    const end = Math.min(start + step, data.length);
+    let min = 1, max = -1;
+    for (let i = start; i < end; i++) {
+      if (data[i] < min) min = data[i];
+      if (data[i] > max) max = data[i];
+    }
+    const yMin = (1 - max) * H / 2;
+    const yMax = (1 - min) * H / 2;
+    ctxt.moveTo(x + 0.5, yMin);
+    ctxt.lineTo(x + 0.5, yMax);
+    if (Math.abs(max) > maxVal) maxVal = Math.abs(max);
+    if (Math.abs(min) > maxVal) maxVal = Math.abs(min);
+  }
+  ctxt.stroke();
+
+  // Decibel scale on right
+  ctxt.fillStyle = 'rgba(255,255,255,0.25)';
+  ctxt.font = '8px monospace';
+  ctxt.textAlign = 'right';
+  ctxt.fillText('0dB', W - 2, 9);
+  ctxt.fillText('-' + Math.round(-20 * Math.log10(Math.max(maxVal, 0.001))).toString() + 'dB', W - 2, H - 3);
+}
+
+// ──────────────────── PLAYBACK ────────────────────
+function stopPlayback() {
+  if (currentSource) {
+    try { currentSource.stop(); } catch (e) {}
+    currentSource = null;
+  }
+}
+
+function playBuffer(buffer) {
+  stopPlayback();
+  const ctx = getCtx();
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  source.onended = () => { if (currentSource === source) currentSource = null; };
+  source.start();
+  currentSource = source;
+}
+
+btnPlayOrig.addEventListener('click', () => {
+  if (!originalBuffer) return;
+  playBuffer(originalBuffer);
+});
+
+btnPlayProc.addEventListener('click', () => {
+  if (!processedBuffer) { processAudio(); }
+  if (processedBuffer) playBuffer(processedBuffer);
+});
+
+btnStop.addEventListener('click', stopPlayback);
+
+// ──────────────────── WAV EXPORT ────────────────────
+function encodeWAV(buffer) {
+  const numSamples = buffer.length;
+  const numChannels = buffer.numberOfChannels;
+  const sampleRate = buffer.sampleRate;
+  const bitsPerSample = 16;
+  const byteDepth = bitsPerSample / 8;
+  const dataLength = numSamples * numChannels * byteDepth;
+  const buf = new ArrayBuffer(44 + dataLength);
+  const view = new DataView(buf);
+
+  function wstr(offset, str) {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  }
+
+  wstr(0, 'RIFF');
+  view.setUint32(4, 36 + dataLength, true);
+  wstr(8, 'WAVE');
+  wstr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * numChannels * byteDepth, true);
+  view.setUint16(32, numChannels * byteDepth, true);
+  view.setUint16(34, bitsPerSample, true);
+  wstr(36, 'data');
+  view.setUint32(40, dataLength, true);
+
+  let offset = 44;
+  // Pre-fetch channel data for speed
+  const channels = [];
+  for (let ch = 0; ch < numChannels; ch++) {
+    channels.push(buffer.getChannelData(ch));
+  }
+
+  for (let i = 0; i < numSamples; i++) {
+    for (let ch = 0; ch < numChannels; ch++) {
+      let s = channels[ch][i];
+      s = Math.max(-1, Math.min(1, s));
+      const intVal = s < 0 ? s * 32768 : s * 32767;
+      view.setInt16(offset, Math.round(intVal), true);
+      offset += 2;
+    }
+  }
+  return buf;
+}
+
+btnDownload.addEventListener('click', () => {
+  if (!processedBuffer) { processAudio(); }
+  if (!processedBuffer) return;
+
+  setStatus('正在生成 WAV 文件...');
+  // Use setTimeout to let UI update before heavy encoding
+  setTimeout(() => {
+    try {
+      const wav = encodeWAV(processedBuffer);
+      const blob = new Blob([wav], { type: 'audio/wav' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '8bit-output.wav';
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus('WAV 文件已下载！');
+    } catch (err) {
+      setStatus('导出失败: ' + err.message);
+    }
+  }, 50);
+});
+
+// ──────────────────── SLIDER UPDATES ────────────────────
+function updateLabels() {
+  rateVal.textContent = slSampleRate.value + ' Hz';
+  bitsVal.textContent = slBitDepth.value + ' bit';
+  mixVal.textContent = slMix.value + '%';
+  volVal.textContent = slVolume.value + '%';
+}
+
+let processTimeout = null;
+function scheduleProcessing() {
+  if (!originalBuffer) return;
+  updateLabels();
+  if (processTimeout) clearTimeout(processTimeout);
+  setStatus('处理中...');
+  processTimeout = setTimeout(() => {
+    processAudio();
+    processTimeout = null;
+    setStatus('');
+  }, 40);
+}
+
+slSampleRate.addEventListener('input', scheduleProcessing);
+slBitDepth.addEventListener('input', scheduleProcessing);
+slMix.addEventListener('input', scheduleProcessing);
+slVolume.addEventListener('input', scheduleProcessing);
+
+// ──────────────────── PRESETS ────────────────────
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    slSampleRate.value = btn.dataset.rate;
+    slBitDepth.value = btn.dataset.bits;
+    slMix.value = Math.round(parseFloat(btn.dataset.mix) * 100);
+    updateLabels();
+    if (originalBuffer) { processAudio(); setStatus(''); }
+  });
+});
+
+// ──────────────────── HELPERS ────────────────────
+function formatDuration(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function setStatus(msg) {
+  statusEl.textContent = msg;
+}
+
+function enableButtons(enabled) {
+  btnPlayOrig.disabled = !enabled;
+  btnPlayProc.disabled = !enabled;
+  btnStop.disabled = !enabled;
+  btnDownload.disabled = !enabled;
+}
+
+// Initial label update
+updateLabels();
+
+// Resize observer for waveform canvases
+const resizeObs = new ResizeObserver(() => {
+  if (originalBuffer) processAudio();
+});
+resizeObs.observe(canvasOrig);
+resizeObs.observe(canvasProc);
+</script>
+</body>
+</html>

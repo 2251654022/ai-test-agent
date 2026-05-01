@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}知识缺口{% endblock %}
+{% block content %}
+
+<h1 style="font-size:22px;margin-bottom:16px;">🔍 知识缺口列表</h1>
+
+{% if gaps %}
+{% for gap in gaps %}
+<div class="card">
+  <div class="flex-between">
+    <div>
+      <span class="badge badge-{{ 'red' if gap.severity == 'critical' else 'orange' if gap.severity == 'high' else 'yellow' }}">{{ gap.severity }}</span>
+      <span class="badge badge-{{ 'green' if gap.status == 'resolved' else 'yellow' }}">{{ gap.status }}</span>
+      {% if gap.conversation %}
+      <a href="/conversations/{{ gap.conversation_id }}" class="text-sm">来自会话 #{{ gap.conversation_id }}</a>
+      {% endif %}
+    </div>
+    <div class="text-sm">{{ gap.detected_at | format_dt }}</div>
+  </div>
+
+  <h3 class="mt-2">❓ 客户问题</h3>
+  <pre>{{ gap.question }}</pre>
+
+  <h3>📚 知识库匹配</h3>
+  <p class="text-sm">{{ gap.current_kb_match or '无匹配条目' }} (相似度: {{ gap.match_score }})</p>
+
+  {% if gap.patches %}
+  <h3 class="mt-2">📝 相关补丁</h3>
+  {% for p in gap.patches %}
+  <div style="background:rgba(0,0,0,0.2);padding:12px;border-radius:6px;margin-top:8px;">
+    <div class="flex-between">
+      <b>{{ p.title }}</b>
+      <span class="badge badge-{{ 'green' if p.status == 'applied' else 'yellow' if p.status == 'pending_review' else 'red' }}">{{ p.status }}</span>
+    </div>
+    <pre class="text-sm mt-1">{{ p.content[:300] }}{% if p.content|length > 300 %}...{% endif %}</pre>
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<div class="card empty">
+  <p>暂无知识缺口。执行质检分析后，系统会自动识别低分会话中的知识缺口。</p>
+</div>
+{% endif %}
+
+{% endblock %}

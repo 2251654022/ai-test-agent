@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}知识库管理{% endblock %}
+{% block content %}
+
+<div class="flex-between mb-2">
+  <h1 style="font-size:22px;">📚 知识库条目</h1>
+  <span class="text-sm">共 {{ entries|length }} 条活跃条目</span>
+</div>
+
+{% for entry in entries %}
+<div class="card">
+  <div class="flex-between">
+    <b>{{ entry.title }}</b>
+    <span class="badge badge-blue">{{ entry.category }}</span>
+  </div>
+  <div class="mt-1 text-sm">
+    <b>标签:</b>
+    {% for tag in entry.tags | json_loads %}
+    <span style="color:var(--accent);">#{{ tag }}</span>
+    {% endfor %}
+    &nbsp; <b>版本:</b> v{{ entry.version }}
+    &nbsp; <b>更新:</b> {{ entry.updated_at | format_dt }}
+  </div>
+  <pre class="mt-2">{{ entry.content }}</pre>
+</div>
+{% endfor %}
+
+{% if not entries %}
+<div class="card empty"><p>知识库为空</p></div>
+{% endif %}
+
+{% endblock %}

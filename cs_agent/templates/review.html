@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}审核队列{% endblock %}
+{% block content %}
+
+<h1 style="font-size:22px;margin-bottom:16px;">✅ 知识补丁审核队列</h1>
+
+{% if patches %}
+{% for patch in patches %}
+<div class="card" id="patch-{{ patch.id }}">
+  <div class="flex-between">
+    <div>
+      <b style="font-size:16px;">{{ patch.title }}</b>
+      <span class="badge badge-{{ 'green' if patch.status == 'applied' else 'yellow' if patch.status == 'pending_review' else 'red' }}">{{ patch.status }}</span>
+    </div>
+    {% if patch.conversation %}
+    <a href="/conversations/{{ patch.gap.conversation_id if patch.gap else '#' }}" class="text-sm">
+      来源: 会话 #{{ patch.gap.conversation_id if patch.gap else '?' }}
+    </a>
+    {% endif %}
+  </div>
+
+  <div class="mt-1 text-sm">
+    <b>分类:</b> {{ patch.category }} &nbsp;
+    <b>标签:</b>
+    {% for tag in patch.tags | json_loads %}
+    <span style="color:var(--accent);">#{{ tag }}</span>
+    {% endfor %}
+  </div>
+
+  <div class="mt-2" style="background:rgba(0,0,0,0.15);padding:16px;border-radius:8px;">
+    <pre>{{ patch.content }}</pre>
+  </div>
+
+  {% if patch.status == 'pending_review' %}
+  <div class="btn-row mt-2">
+    <button class="btn btn-green" onclick="approve({{ patch.id }})">✅ 审核通过</button>
+    <button class="btn btn-red" onclick="reject({{ patch.id }})">❌ 驳回</button>
+  </div>
+  {% elif patch.reviewer %}
+  <div class="text-sm mt-1">
+    <b>审核人:</b> {{ patch.reviewer }} &nbsp; <b>意见:</b> {{ patch.review_comment }}
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<div class="card empty">
+  <p>暂无待审核的补丁。执行质检流程后，系统会自动为识别的知识缺口生成补丁。</p>
+</div>
+{% endif %}
+
+<script>
+async function approve(id) {
+  await fetch(`/api/approve-patch/${id}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: 'reviewer=admin&comment=审核通过，已加入知识库'
+  });
+  location.reload();
+}
+async function reject(id) {
+  const reason = prompt('请输入驳回理由:');
+  if (!reason) return;
+  await fetch(`/api/reject-patch/${id}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: `reviewer=admin&comment=${encodeURIComponent(reason)}`
+  });
+  location.reload();
+}
+</script>
+{% endblock %}

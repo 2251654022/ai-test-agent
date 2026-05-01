@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}会话 #{{ conversation.id }} 详情{% endblock %}
+{% block content %}
+
+<div class="flex-between mb-2">
+  <h1 style="font-size:20px;">📋 会话 #{{ conversation.id }} 质检详情</h1>
+  <div class="btn-row">
+    {% if not report %}
+    <button class="btn btn-blue" onclick="runAnalysis({{ conversation.id }})">🔍 执行质检</button>
+    {% else %}
+    <button class="btn btn-outline" onclick="runAnalysis({{ conversation.id }})">🔄 重新质检</button>
+    {% endif %}
+    <a href="/conversations" class="btn btn-outline">← 返回列表</a>
+  </div>
+</div>
+
+<!-- 会话基本信息 -->
+<div class="card">
+  <div class="flex-between">
+    <div>
+      <b>客户:</b> {{ conversation.customer_id }} &nbsp; <b>客服:</b> {{ conversation.agent_name }} &nbsp; <b>渠道:</b> {{ conversation.channel }}
+    </div>
+    <div>
+      <b>时间:</b> {{ conversation.start_time | format_dt }} &nbsp;
+      <b>时长:</b> {{ (conversation.duration_seconds // 60) }}分{{ (conversation.duration_seconds % 60) }}秒
+    </div>
+    <div>
+      {% if conversation.resolved %}
+      <span class="badge badge-green">已解决</span>
+      {% else %}
+      <span class="badge badge-red">未解决</span>
+      {% endif %}
+      {% if conversation.flagged %}
+      <span class="badge badge-yellow">🚩 已标记</span>
+      {% endif %}
+    </div>
+  </div>
+  {% if conversation.flag_reasons %}
+  <div class="mt-1 text-sm">
+    <b>标记原因:</b>
+    {% for reason in conversation.flag_reasons | json_loads %}
+    <span class="badge badge-orange">{{ reason }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- 对话记录 -->
+<div class="card">
+  <h2>💬 会话记录</h2>
+  <div class="messages">
+    {% for msg in conversation.messages | json_loads %}
+    <div class="msg {{ msg.role }}">
+      <div class="role">{{ '👤 客户' if msg.role == 'customer' else '🎧 客服 (' + conversation.agent_name + ')' }} <span class="time">{{ msg.time }}</span></div>
+      <div>{{ msg.content }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- 质检报告 -->
+{% if report %}
+<div class="card">
+  <h2>📊 质检评分报告</h2>
+
+  <div class="scores">
+    <div class="score-item">
+      <div class="num" style="color:{{ 'var(--green)' if report.total_score >= 7 else 'var(--yellow)' if report.total_score >= 5 else 'var(--red)' }};">{{ report.total_score }}</div>
+      <div class="dim">综合得分</div>
+    </div>
+    <div class="score-item">
+      <div class="num">{{ report.attitude_score }}</div>
+      <div class="dim">服务态度</div>
+    </div>
+    <div class="score-item">
+      <div class="num">{{ report.professionalism_score }}</div>
+      <div class="dim">专业度</div>
+    </div>
+    <div class="score-item">
+      <div class="num">{{ report.compliance_score }}</div>
+      <div class="dim">合规性</div>
+    </div>
+    <div class="score-item">
+      <div class="num">{{ report.efficiency_score }}</div>
+      <div class="dim">解决效率</div>
+    </div>
+  </div>
+
+  <div class="mt-2">
+    <h3>📝 详细分析</h3>
+    <pre>{{ report.analysis_detail }}</pre>
+  </div>
+
+  <div class="mt-2">
+    <h3>💡 改进建议</h3>
+    <pre>{{ report.suggestions }}</pre>
+  </div>
+
+  <div class="text-sm mt-1">生成时间: {{ report.created_at | format_dt }}</div>
+</div>
+{% else %}
+<div class="card empty">
+  <p>尚未进行质检分析，请点击上方按钮执行。</p>
+</div>
+{% endif %}
+
+<script>
+async function runAnalysis(id) {
+  const r = await fetch(`/api/run-analysis/${id}`, {method:'POST'}).then(r=>r.json());
+  location.reload();
+}
+</script>
+{% endblock %}
