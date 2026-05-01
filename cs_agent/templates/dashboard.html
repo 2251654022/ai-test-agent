@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}仪表盘 - 智能客服质检Agent{% endblock %}
+{% block content %}
+
+<div class="flex-between mb-2">
+  <h1 style="font-size:22px;">📊 系统仪表盘</h1>
+  <div class="btn-row">
+    <button class="btn btn-blue" onclick="runPipeline()">▶ 执行完整流程</button>
+    <button class="btn btn-outline" onclick="runMonitor()">🔍 仅监听</button>
+    <button class="btn btn-outline" onclick="runVerification()">📋 生成验证报告</button>
+    <button class="btn btn-outline btn-red" onclick="resetData()">🔄 重置数据</button>
+  </div>
+</div>
+
+<!-- 统计卡片 -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="value" style="color:var(--accent);">{{ total_convs }}</div>
+    <div class="label">总会话数</div>
+  </div>
+  <div class="stat-card">
+    <div class="value" style="color:var(--yellow);">{{ flagged_convs }}</div>
+    <div class="label">标记会话</div>
+    <div class="sub">{{ (flagged_convs / total_convs * 100) if total_convs > 0 else 0 | round(1) }}% 标记率</div>
+  </div>
+  <div class="stat-card">
+    <div class="value" style="color:{{ 'var(--red)' if avg_score < 6 else 'var(--green)' }};">{{ avg_score }}</div>
+    <div class="label">平均质检分</div>
+    <div class="sub">{{ low_score_count }} 条低分会话</div>
+  </div>
+  <div class="stat-card">
+    <div class="value" style="color:var(--orange);">{{ gaps_open }}</div>
+    <div class="label">待解决缺口</div>
+    <div class="sub">共 {{ gaps_total }} 个缺口</div>
+  </div>
+  <div class="stat-card">
+    <div class="value" style="color:var(--purple);">{{ patches_pending }}</div>
+    <div class="label">待审核补丁</div>
+  </div>
+  <div class="stat-card">
+    <div class="value" style="color:var(--green);">{{ kb_count }}</div>
+    <div class="label">知识库条目</div>
+  </div>
+</div>
+
+<!-- 数据流示意 -->
+<div class="card">
+  <h2>🔄 Agent 协作流程</h2>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--text2);padding:8px 0;">
+    <span class="badge badge-blue">客服会话</span> →
+    <span class="badge badge-yellow">① 监听Agent</span> →
+    <span class="badge badge-orange">② 分析Agent</span> →
+    <span class="badge badge-red">③ 缺口识别</span> →
+    <span class="badge badge-purple">④ 生成补丁</span> →
+    <span class="badge badge-green">⑤ 闭环验证</span>
+  </div>
+</div>
+
+<!-- 最近会话 -->
+<div class="card">
+  <h2>📝 最近会话</h2>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>客户</th><th>客服</th><th>日期</th><th>时长</th><th>解决</th><th>标记</th><th>状态</th></tr>
+    </thead>
+    <tbody>
+    {% for c in recent_convs %}
+    <tr>
+      <td><a href="/conversations/{{ c.id }}">#{{ c.id }}</a></td>
+      <td>{{ c.customer_id }}</td>
+      <td>{{ c.agent_name }}</td>
+      <td>{{ c.start_time | format_dt }}</td>
+      <td>{{ (c.duration_seconds // 60) }}分{{ (c.duration_seconds % 60) }}秒</td>
+      <td>{{ '✅' if c.resolved else '❌' }}</td>
+      <td>{{ '🚩' if c.flagged else '-' }}</td>
+      <td><span class="badge badge-{{ 'green' if c.status == 'analyzed' else 'yellow' }}">{{ c.status }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- 最近验证报告 -->
+{% if reports %}
+<div class="card">
+  <h2>📋 最近验证报告</h2>
+  <table>
+    <thead>
+      <tr><th>周期</th><th>会话数</th><th>均分变化</th><th>解决率变化</th><th>缺口发现/解决</th><th>满意度变化</th></tr>
+    </thead>
+    <tbody>
+    {% for r in reports %}
+    <tr>
+      <td>{{ r.period_start | format_dt }} ~ {{ r.period_end | format_dt }}</td>
+      <td>{{ r.total_conversations }}</td>
+      <td>{{ r.avg_score_before }} → <b>{{ r.avg_score_after }}</b></td>
+      <td>{{ (r.resolution_rate_before * 100) | round(1) }}% → <b>{{ (r.resolution_rate_after * 100) | round(1) }}%</b></td>
+      <td>{{ r.gaps_found }} / {{ r.gaps_resolved }}</td>
+      <td class="{{ 'text-green' if r.satisfaction_change > 0 else 'text-red' }}">{{ '+' if r.satisfaction_change > 0 }}{{ r.satisfaction_change }}%</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<script>
+async function api(url, method='POST', body=null) {
+  const opts = { method };
+  if (body) opts.body = body;
+  const resp = await fetch(url, opts);
+  return resp.json();
+}
+
+async function runPipeline() {
+  const btn = event.target;
+  btn.disabled = true; btn.textContent = '处理中...';
+  const r = await api('/api/run-pipeline');
+  alert(`处理完成：${r.processed} 条会话`);
+  location.reload();
+}
+
+async function runMonitor() {
+  const r = await api('/api/run-monitor');
+  alert(`监听完成：${r.processed} 条，标记 ${r.flagged} 条`);
+  location.reload();
+}
+
+async function runVerification() {
+  await api('/api/run-verification');
+  alert('验证报告已生成');
+  location.reload();
+}
+
+async function resetData() {
+  if (confirm('确定要重置所有数据？')) {
+    await api('/api/reset');
+    alert('数据已重置');
+    location.reload();
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}智能客服质检Agent系统{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav>
+  <span class="logo">🤖 CS Agent</span>
+  <a href="/" class="{{ 'active' if request.url.path == '/' }}">仪表盘</a>
+  <a href="/conversations" class="{{ 'active' if '/conversations' in request.url.path }}">会话监控</a>
+  <a href="/gaps" class="{{ 'active' if request.url.path == '/gaps' }}">知识缺口</a>
+  <a href="/review" class="{{ 'active' if request.url.path == '/review' }}">审核队列</a>
+  <a href="/knowledge" class="{{ 'active' if request.url.path == '/knowledge' }}">知识库</a>
+  <a href="/verification" class="{{ 'active' if request.url.path == '/verification' }}">验证报告</a>
+</nav>
+<div class="main">
+{% block content %}{% endblock %}
+</div>
+</body>
+</html>

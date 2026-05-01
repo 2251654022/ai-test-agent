@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}会话监控{% endblock %}
+{% block content %}
+
+<div class="flex-between mb-2">
+  <h1 style="font-size:22px;">📝 客服会话监控</h1>
+  <button class="btn btn-blue" onclick="runAllPipeline()">▶ 全部质检分析</button>
+</div>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>ID</th><th>客户</th><th>客服</th><th>渠道</th><th>时间</th><th>时长</th><th>解决</th><th>标记</th><th>状态</th><th>操作</th></tr>
+    </thead>
+    <tbody>
+    {% for c in conversations %}
+    <tr>
+      <td><a href="/conversations/{{ c.id }}">#{{ c.id }}</a></td>
+      <td>{{ c.customer_id }}</td>
+      <td>{{ c.agent_name }}</td>
+      <td>{{ c.channel }}</td>
+      <td>{{ c.start_time | format_dt }}</td>
+      <td>{{ (c.duration_seconds // 60) }}分</td>
+      <td><span class="badge {{ 'badge-green' if c.resolved else 'badge-red' }}">{{ '已解决' if c.resolved else '未解决' }}</span></td>
+      <td>{{ '🚩' if c.flagged else '-' }}</td>
+      <td><span class="badge badge-{{ 'green' if c.status == 'analyzed' else 'yellow' }}">{{ c.status }}</span></td>
+      <td>
+        <a href="/conversations/{{ c.id }}" class="btn btn-outline btn-sm">查看</a>
+        {% if c.status == 'pending' %}
+        <button class="btn btn-blue btn-sm" onclick="analyzeOne({{ c.id }})">质检</button>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+async function analyzeOne(id) {
+  const r = await fetch(`/api/run-analysis/${id}`, {method:'POST'}).then(r=>r.json());
+  alert(`质检完成！总分: ${r.quality.total_score}`);
+  location.reload();
+}
+async function runAllPipeline() {
+  await fetch('/api/run-pipeline', {method:'POST'});
+  alert('全部处理完成');
+  location.reload();
+}
+</script>
+{% endblock %}
